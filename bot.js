@@ -1,9 +1,14 @@
 const { default: makeWASocket, useMultiFileAuthState, DisconnectReason } = require('@whiskeysockets/baileys');
 const qrcode = require('qrcode-terminal');
 const pino = require('pino');
+const express = require('express');
+
+const app = express();
+app.get('/', (req, res) => res.send('Bot is running ✅'));
+app.listen(process.env.PORT || 3000, () => console.log('Server on PORT'));
 
 async function startBot() {
-    const { state, saveCreds } = await useMultiFileAuthState('auth_qr');
+    const { state, saveCreds } = await useMultiFileAuthState('auth_qr2');
     const sock = makeWASocket({
         auth: state,
         logger: pino({ level: 'silent' }),
@@ -16,16 +21,12 @@ async function startBot() {
         if (qr) {
             console.log('=== SCAN THIS QR ===');
             qrcode.generate(qr, { small: true });
-            console.log('=== SCAN THIS QR ===');
         }
         if (connection === 'close') {
             const shouldReconnect = lastDisconnect?.error?.output?.statusCode !== DisconnectReason.loggedOut;
-            console.log('Closed, reconnect:', shouldReconnect);
             if (shouldReconnect) startBot();
         }
-        if (connection === 'open') {
-            console.log('✅ BOT CONNECTED SUCCESSFULLY!');
-        }
+        if (connection === 'open') console.log('✅ BOT CONNECTED!');
     });
     sock.ev.on('messages.upsert', async ({ messages }) => {
         const msg = messages[0];
