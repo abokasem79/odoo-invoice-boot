@@ -2,11 +2,10 @@
   "name": "odoo-whatsapp-bot",
   "version": "1.0.0",
   "main": "bot.js",
-  "scripts": {
-    "start": "node bot.js"
-  },
+  "scripts": { "start": "node bot.js" },
   "dependencies": {
     "@whiskeysockets/baileys": "^6.7.18",
+    "express": "^4.19.2",
     "pino": "^9.0.0",
     "qrcode-terminal": "^0.12.0"
   }
