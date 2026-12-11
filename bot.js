@@ -1,60 +1,35 @@
-const { default: makeWASocket, useMultiFileAuthState, DisconnectReason } = require('@whiskeysockets/baileys');
-const pino = require('pino');
 const express = require('express');
-
+const axios = require('axios');
 const app = express();
-app.get('/', (req, res) => res.send('Bot is running ✅'));
-app.listen(process.env.PORT || 3000, () => console.log('Server on PORT'));
+app.use(express.json());
 
-const PHONE_NUMBER = '60183150562';
-let pairingRequested = false;
+const ID_INSTANCE = '710722839555';
+const API_TOKEN = '76fc45a5bf284edfa57b970e2143c3fff2860949fca24e22a3';
+const API_URL = `https://7105.api.green-api.com/waInstance${ID_INSTANCE}`;
 
-async function startBot() {
-    const { state, saveCreds } = await useMultiFileAuthState('auth_final_new');
-    const sock = makeWASocket({
-        auth: state,
-        logger: pino({ level: 'silent' }),
-        printQRInTerminal: false,
-        browser: ['Odoo Bot', 'Chrome', '1.0.0'],
-        syncFullHistory: false,
-        markOnlineOnConnect: false
-    });
-    sock.ev.on('creds.update', saveCreds);
-
-    if (!state.creds.registered && !pairingRequested) {
-        pairingRequested = true;
-        setTimeout(async () => {
-            try {
-                const code = await sock.requestPairingCode(PHONE_NUMBER);
-                console.log('=== PAIRING CODE ===');
-                console.log(code);
-                console.log('====================');
-            } catch (e) {
-                console.log('Pairing Error:', e.message);
-                pairingRequested = false;
-            }
-        }, 5000);
-    }
-
-    sock.ev.on('connection.update', (update) => {
-        const { connection, lastDisconnect } = update;
-        if (connection === 'close') {
-            const shouldReconnect = lastDisconnect?.error?.output?.statusCode !== DisconnectReason.loggedOut;
-            if (shouldReconnect) {
-                console.log('Reconnecting in 10 seconds...');
-                setTimeout(() => startBot(), 10000);
-            }
-        }
-        if (connection === 'open') console.log('✅ BOT CONNECTED!');
-    });
-
-    sock.ev.on('messages.upsert', async ({ messages }) => {
-        const msg = messages[0];
-        if (!msg.message || msg.key.fromMe) return;
-        const text = msg.message.conversation || msg.message.extendedTextMessage?.text || '';
-        if (text.toLowerCase().includes('hi') || text.includes('مرحبا')) {
-            await sock.sendMessage(msg.key.remoteJid, { text: 'مرحبا! البوت يعمل ✅' });
-        }
-    });
+async function sendMessage(chatId, text) {
+    try {
+        await axios.post(`${API_URL}/sendMessage/${API_TOKEN}`, { chatId, message: text });
+        console.log('Sent to', chatId);
+    } catch (e) { console.log('Send Error:', e.response?.data || e.message); }
 }
-startBot();
+
+app.get('/', (req, res) => res.send('Bot is running ✅ Green API'));
+
+app.post('/webhook', async (req, res) => {
+    res.sendStatus(200);
+    try {
+        const data = req.body;
+        if (data.typeWebhook !== 'incomingMessageReceived') return;
+        const msg = data.messageData?.textMessageData?.textMessage || '';
+        const chatId = data.senderData?.chatId;
+        if (!chatId || !msg) return;
+        console.log('Received:', msg, 'from', chatId);
+        if (msg.toLowerCase().includes('hi') || msg.includes('مرحبا')) {
+            await sendMessage(chatId, 'مرحبا! البوت يعمل ✅ عن طريق Green API');
+        }
+    } catch (e) { console.log(e.message); }
+});
+
+const PORT = process.env.PORT || 3000;
+app.listen(PORT, () => console.log('Server on', PORT));
