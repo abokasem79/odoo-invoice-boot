@@ -2,7 +2,6 @@
 // يعمل مع Inventory + Manufacturing فقط - لا يحتاج اشتراك محاسبة
 const express = require('express');
 const axios = require('axios');
-const FormData = require('form-data');
 const app = express();
 app.use(express.json({ limit: '50mb' }));
 
@@ -37,14 +36,12 @@ async function odooCall(model, method, args, kwargs = {}) {
   return res.data.result;
 }
 
-// تحميل الملف من Green API
 async function downloadMedia(chatId, idMessage) {
   const url = `https://api.green-api.com/waInstance${GREEN_ID}/downloadFile/${GREEN_TOKEN}`;
   const res = await axios.post(url, { chatId, idMessage }, { responseType: 'arraybuffer' });
   return Buffer.from(res.data).toString('base64');
 }
 
-// تحليل الفاتورة بـ OpenAI Vision
 async function analyzeInvoice(base64, mime) {
   const res = await axios.post('https://api.openai.com/v1/chat/completions', {
     model: 'gpt-4o-mini',
@@ -52,4 +49,24 @@ async function analyzeInvoice(base64, mime) {
       role: 'user',
       content: [
         { type: 'text', text: `اقرأ هذه الفاتورة. أعد JSON فقط بهذا الشكل:
-        {"is_invoice
+        {"is_invoice": true/false, "is_receipt": true/false, "vendor": "اسم المورد", "items": [{"name": "اسم المنتج", "qty": 1, "unit_price": 0}]}
+        is_invoice = true فقط إذا كانت فاتورة مشتريات (فاتورة، invoice، bill).
+        is_receipt = true إذا كانت إيصال دفع / وصل قبض / receipt / payment.
+        إذا كانت إيصال دفع اجعل is_invoice = false.
+        ركز على المنتجات: لحم، دجاج، خبز، بطاطس، صوص، خضار، إلخ.` },
+        { type: 'image_url', image_url: { url: `data:${mime};base64,${base64}` } }
+      ]
+    }],
+    max_tokens: 2000
+  }, { headers: { Authorization: `Bearer ${OPENAI_KEY}` } });
+  let txt = res.data.choices[0].message.content.replace(/```json|```/g, '').trim();
+  return JSON.parse(txt);
+}
+
+app.post('/webhook', async (req, res) => {
+  try {
+    const body = req.body;
+    if (body.typeWebhook !== 'incomingMessageReceived') return res.sendStatus(200);
+    // تجاهل رسائلي أنا - لا نرد على أحد أبداً
+    // ملاحظة: إذا كان رقمك هو رقم البوت، الرسائل الصادرة منك ستكون fromMe=true وسيتم تجاهلها
+    if (body.messageData?.extendedTextMessageData || body.senderData?.sender?.endsWith('@
