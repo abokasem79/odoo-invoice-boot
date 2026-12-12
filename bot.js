@@ -22,7 +22,7 @@ async function oCall(m, method, args, kw) {
   return r.data.result;
 }
 async function dl(chatId, idMessage) {
-  const r = await axios.post('https://api.green-api.com/waInstance' + GID + '/downloadFile/' + GTOKEN, { chatId: chatId, idMessage: idMessage }, { responseType: 'arraybuffer' });
+  const r = await axios.post('https://' + GID.slice(0, 4) + '.api.green-api.com/waInstance' + GID + '/downloadFile/' + GTOKEN, { chatId: chatId, idMessage: idMessage }, { responseType: 'arraybuffer' });
   return Buffer.from(r.data).toString('base64');
 }
 async function ai(base64, mime) {
